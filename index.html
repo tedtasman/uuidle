@@ -233,7 +233,7 @@
 
   /* ---------- render ---------- */
   let shareText = "", shareBase = "", apologyPromise = Promise.resolve("");
-  async function show(state, animate){
+  async function show(state, animate, pre){
     const { a, b, day } = state;
     const cmp = compare(a, b);
     $("u1").textContent = a; $("u2").textContent = b;
@@ -249,15 +249,16 @@
       if (animate) celebrate();
     } else {
       v.className = "lose"; v.textContent = "💔 NO MATCH 💔";
-      ap.classList.remove("hidden"); ap.textContent = "fetching apology…";
-      let msg = state.apology;                 // saved in the cookie on first fetch
-      if (!msg){
+      ap.classList.add("hidden");              // stays hidden until the text is in hand
+      let msg = pre || state.apology;          // fetched during the spin, or saved in the cookie
+      if (!msg){                               // only a reload after a failed fetch gets here
         apologyPromise = apologyText();
         const got = await apologyPromise;
         msg = got || FALLBACK;
         if (got){ state.apology = got; saveState(state); }   // fallback is not saved, so a reload retries
       }
       ap.textContent = msg;
+      ap.classList.remove("hidden");
       shareText = shareBase + " - " + msg + "\nuuidle.stevemccroskey.com";
     }
   }
@@ -272,14 +273,16 @@
     const spin = setInterval(() => {
       for (const id of ["u1","u2"]) $(id).textContent = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, () => hex[Math.random()*16|0]);
     }, 50);
-    await new Promise(r => setTimeout(r, 1400));
-    clearInterval(spin);
-    let a = uuidv4(), b = uuidv4();
+    const a = uuidv4(); let b = uuidv4();
     if (params.has("win")) b = a;            // test hook: ?win forces a match
     const state = { day: today(), a, b };
+    apologyPromise = a === b ? Promise.resolve(null) : apologyText();   // fetch runs during the spin
+    const [, got] = await Promise.all([new Promise(r => setTimeout(r, 1400)), apologyPromise]);
+    clearInterval(spin);                     // spin lasts at least 1.4s, longer if the fetch is slow (6s max)
+    if (got) state.apology = got;
     saveState(state);
     lock();
-    show(state, true);
+    show(state, true, got || FALLBACK);
   });
 
   $("share").addEventListener("click", async () => {
