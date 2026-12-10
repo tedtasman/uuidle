@@ -178,22 +178,22 @@
   }
 
   /* ---------- apology fetch ---------- */
+  const FALLBACK = "my bad bro. 🙏";
   async function apologyText(){
-    const fallback = "my bad bro. 🙏";
     try {
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
       const r = await fetch("https://mybadbro.stevemccroskey.com", { signal: ctl.signal });
       clearTimeout(t);
-      if (!r.ok) return fallback;
+      if (!r.ok) return null;
       let txt = await r.text();
       if (/<\s*(html|body|p|div)\b/i.test(txt)) {
         const doc = new DOMParser().parseFromString(txt, "text/html");
         doc.querySelectorAll("script,style").forEach(n => n.remove());
         txt = doc.body ? doc.body.textContent : txt;
       }
-      txt = txt.replace(/\s+/g," ").trim().slice(0, 500);
-      return txt || fallback;
-    } catch(e){ return fallback }
+      txt = txt.replace(/\s+/g," ").trim().slice(0, 300);
+      return txt || null;
+    } catch(e){ return null }
   }
 
   /* ---------- confetti ---------- */
@@ -250,8 +250,13 @@
     } else {
       v.className = "lose"; v.textContent = "💔 NO MATCH 💔";
       ap.classList.remove("hidden"); ap.textContent = "fetching apology…";
-      apologyPromise = apologyText();
-      const msg = await apologyPromise;
+      let msg = state.apology;                 // saved in the cookie on first fetch
+      if (!msg){
+        apologyPromise = apologyText();
+        const got = await apologyPromise;
+        msg = got || FALLBACK;
+        if (got){ state.apology = got; saveState(state); }   // fallback is not saved, so a reload retries
+      }
       ap.textContent = msg;
       shareText = shareBase + " - " + msg + "\nuuidle.stevemccroskey.com";
     }
