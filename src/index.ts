@@ -7,6 +7,17 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
     Response.json(body, { status, headers: { ...CORS, "cache-control": "no-store" } });
 
+// Same 1 PM Eastern game-day boundary that /roll uses.
+function gameDate(): string {
+    const eastern = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
+    if (eastern.getHours() < 13) eastern.setDate(eastern.getDate() - 1);
+    return [
+        eastern.getFullYear(),
+        String(eastern.getMonth() + 1).padStart(2, "0"),
+        String(eastern.getDate()).padStart(2, "0"),
+    ].join("-");
+}
+
 async function handle(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
 
@@ -17,6 +28,16 @@ async function handle(request: Request, env: Env): Promise<Response> {
     // Read-only: current record, no roll.
     if (pathname === "/best" && request.method === "GET") {
         return json({ best: Number(await env.RECORD.get("best")) || 0 });
+    }
+
+    // Read-only: today's rolls total, no roll.
+    if (pathname === "/rolls" && request.method === "GET") {
+        let rolls = 0;
+        try {
+            const rec = JSON.parse((await env.RECORD.get("rolls")) || "null");
+            if (rec?.date === gameDate()) rolls = Number(rec.total) || 0;
+        } catch {}
+        return json({ rolls });
     }
 
     // The server generates the UUIDs, so the stored record can only ever be a real outcome.
