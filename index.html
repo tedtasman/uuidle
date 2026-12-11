@@ -127,7 +127,27 @@
   const $ = id => document.getElementById(id);
   const COOKIE = "uuid_duel_v1";
   const params = new URLSearchParams(location.search);
-  const today = () => new Date().toISOString().slice(0, 10); 
+  const GAME_TZ = "America/New_York";
+
+  const today = () => {
+    const now = new Date();
+
+    // Shift the game day boundary to 1 PM Eastern.
+    const eastern = new Date(
+      now.toLocaleString("en-US", { timeZone: GAME_TZ })
+    );
+
+    if (eastern.getHours() < 13) {
+      eastern.setDate(eastern.getDate() - 1);
+    }
+
+    return [
+      eastern.getFullYear(),
+      String(eastern.getMonth() + 1).padStart(2, "0"),
+      String(eastern.getDate()).padStart(2, "0")
+    ].join("-");
+  };
+
   const getDayNumber = () => {
     const start = Date.UTC(2026, 9, 12); // October 12, 2026
     const now = new Date();
@@ -393,7 +413,7 @@
 
  
   /* ---------- roll ---------- */
-  function lock(){ $("go").disabled = true; $("go").textContent = "⏳ COME BACK TOMORROW"; $("lockmsg").textContent = "One roll per day. Resets at 00:00 UTC."; }
+  function lock(){ $("go").disabled = true; $("go").textContent = "⏳ COME BACK TOMORROW"; $("lockmsg").textContent = "One roll per day. Resets at 2:00 AWST."; }
  
   $("go").addEventListener("click", async () => {
     if (loadState() && !params.has("reset")) return;

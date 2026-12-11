@@ -35,7 +35,24 @@ async function handle(request: Request, env: Env): Promise<Response> {
         const stored = Number(await env.RECORD.get("best")) || 0;
         let today = Number(await env.RECORD.get("today")) || 0;
 
-        const date = new Date().toISOString().slice(0, 10);
+        const now = new Date();
+
+        const eastern = new Date(
+        now.toLocaleString("en-US", {
+            timeZone: "America/New_York"
+        })
+        );
+
+        if (eastern.getHours() < 13) {
+        eastern.setDate(eastern.getDate() - 1);
+        }
+
+        const date = [
+        eastern.getFullYear(),
+        String(eastern.getMonth() + 1).padStart(2, "0"),
+        String(eastern.getDate()).padStart(2, "0")
+        ].join("-");
+        
         const updated = await env.RECORD.get("updated") || "";
 
         if (updated !== date) {
