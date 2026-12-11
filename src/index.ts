@@ -22,8 +22,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     // The server generates the UUIDs, so the stored record can only ever be a real outcome.
     if (pathname === "/roll" && request.method === "POST") {
         const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-        const { success } = await env.LIMITER.limit({ key: ip });
-        if (!success) return json({ error: "rate limited" }, 429);
+        // const { success } = await env.LIMITER.limit({ key: ip });
+        // if (!success) return json({ error: "rate limited" }, 429);
 
         const a = crypto.randomUUID();
         const b = crypto.randomUUID();
