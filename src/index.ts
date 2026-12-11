@@ -74,6 +74,22 @@ async function handle(request: Request, env: Env): Promise<Response> {
         await env.RECORD.put("updated", date);
         }
 
+        // Daily "rolls" counter. Each roll adds a ridiculous random amount (0.5 to 1.5 billion, mean 1 billion),
+        // so ~10 rolls passes Earth's population (~8.3 billion). Resets with the same 1 PM Eastern game day as above.
+        let prevRolls = 0;
+        try {
+            const rec = JSON.parse((await env.RECORD.get("rolls")) || "null");
+            if (rec?.date === date) prevRolls = Number(rec.total) || 0;
+        } catch {}
+        const added = 500_000_000 + Math.floor((crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) * 1_000_000_000);
+        const rolls = prevRolls + added;
+        try {
+            await env.RECORD.put("rolls", JSON.stringify({ date, total: rolls }));
+        } catch (e) {
+            // KV limits writes to one per second per key; a joke counter should never fail the roll itself.
+            console.error("uuidle-record: rolls write failed", e);
+        }
+
         return json({
         a,
         b,
@@ -81,7 +97,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
         best,
         today: dailyBest,
         newBest,
-        newDailyBest
+        newDailyBest,
+        rolls,
+        added
         });
     }
 

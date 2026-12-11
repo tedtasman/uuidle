@@ -35,6 +35,21 @@
   .uuid{font-family:"Courier New",monospace;font-size:clamp(.78rem,3.6vw,1.15rem);word-break:break-all;letter-spacing:.04em}
   .uuid span.m{color:var(--lime);text-shadow:0 0 10px var(--lime);font-weight:900}
   .uuid span.x{opacity:.85}
+  .uuid span.sc{opacity:.4;color:var(--cyan)}
+  #grid .sq{display:inline-block;visibility:hidden}
+  #badges{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0 6px}
+  #badges .label{flex-basis:100%;margin:0}
+  .badge{display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:999px;font-size:.9rem;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3)}
+  .badge b{font-size:1.25rem;font-weight:400}
+  .badge{position:relative;cursor:default;outline:none}
+  .badge::after{
+    content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;transform:translate(-50%,4px);
+    width:max-content;max-width:min(260px,70vw);text-align:center;font-size:.8rem;line-height:1.3;
+    background:#12002b;color:#fff;border:1px solid var(--cyan);border-radius:10px;padding:6px 10px;
+    box-shadow:0 0 14px rgba(39,243,255,.5);opacity:0;pointer-events:none;transition:opacity .12s,transform .12s;z-index:5;
+  }
+  .badge:hover::after,.badge:focus::after{opacity:1;transform:translate(-50%,0)}
   button{
     font:inherit;font-weight:900;font-size:1.3rem;color:#fff;cursor:pointer;border:0;border-radius:999px;
     padding:16px 34px;margin:12px 6px;background:linear-gradient(135deg,var(--pink),#7a2bff,var(--cyan));
@@ -53,7 +68,10 @@
   .lose{color:#ff7aa8;text-shadow:0 0 14px #ff2b6a}
   #apology{font-style:italic;font-size:1.15rem;padding:6px 10px;white-space:pre-wrap;word-break:break-word}
   #grid{font-size:1.9rem;line-height:1.25;letter-spacing:.1em;white-space:pre;margin:8px 0}
+  #mute{position:fixed;top:12px;right:12px;z-index:10;margin:0;padding:8px 12px;font-size:1.2rem;box-shadow:none;
+    background:var(--glass);border:2px solid rgba(255,255,255,.25);backdrop-filter:blur(10px)}
   .stat{opacity:.85;font-size:.95rem}
+  #rollsLive{font-variant-numeric:tabular-nums;font-weight:900;color:var(--lime);text-shadow:0 0 10px var(--lime)}
   .hidden{display:none!important}
   #confetti{position:fixed;inset:0;pointer-events:none;z-index:1}
   .shake{animation:shake .5s 6}
@@ -72,10 +90,12 @@
 </head>
 <body>
 <canvas id="confetti"></canvas>
+<button id="mute" aria-label="Toggle sound" title="Toggle sound">🔊</button>
 <main id="app">
   <h1>UUIDLE</h1>
   <p class="sub"><span class="float">🎲</span> two random UUIDv4s enter. one outcome exits. <span class="float" style="animation-delay:.4s">⚡</span></p>
   <p class="sub" id="dayNumber"></p>
+  <p class="sub hidden" id="rollsLive"></p>
  
   <div class="card">
     <div class="label">🅰️ CONTENDER A</div>
@@ -96,6 +116,7 @@
       <div id="grid"></div>
       <div class="stat" id="score"></div>
       <div class="stat" id="best"></div>
+      <div id="badges" class="hidden"></div>
       <button id="share">📋 COPY RESULT</button>
       <div class="toast" id="toast" aria-live="polite"></div>
     </div>
@@ -128,26 +149,26 @@
   const COOKIE = "uuid_duel_v1";
   const params = new URLSearchParams(location.search);
   const GAME_TZ = "America/New_York";
-
+ 
   const today = () => {
     const now = new Date();
-
+ 
     // Shift the game day boundary to 1 PM Eastern.
     const eastern = new Date(
       now.toLocaleString("en-US", { timeZone: GAME_TZ })
     );
-
+ 
     if (eastern.getHours() < 13) {
       eastern.setDate(eastern.getDate() - 1);
     }
-
+ 
     return [
       eastern.getFullYear(),
       String(eastern.getMonth() + 1).padStart(2, "0"),
       String(eastern.getDate()).padStart(2, "0")
     ].join("-");
   };
-
+ 
   const getDayNumber = () => {
     const start = Date.UTC(2026, 9, 12); // October 12, 2026
     const now = new Date();
@@ -210,31 +231,134 @@
     }
   }
  
+  /* ---------- badges: deliberately meaningless, derived only from the two UUIDs (same UUIDs = same badges) ---------- */
+  /* words/numbers that earn their own badge when found in either UUID (hex digits only: 0-9 and a-f) */
+  const WORD_BADGES = {
+    "67": ["6️⃣7️⃣", "Six Seven", "six seven."],
+    "69": ["😏", "Nice", "nice."],
+    "420": ["🌿", "Blaze It (Allegedly)", "blaze it."],
+    "abba": ["💃", "Mamma Mia"],
+    "bed": ["🛏️", "Sleepyhead"],
+    "cab": ["🚕", "Taxi!"],
+    "bad": ["😈", "Bad Hex"],
+    "dead": ["💀", "Dead Inside"],
+    "beef": ["🥩", "Medium Rare"],
+    "cafe": ["☕", "Caffeinated"],
+    "face": ["🙂", "Face Value"],
+    "feed": ["🍼", "Feed Me"],
+    "fade": ["🌅", "Fade to Nothing"],
+    "babe": ["🐖", "Pig Enthusiast"],
+    "decaf": ["😴", "Decaf Disappointment"],
+    "dad": ["👨", "Dad Joke Detected"],
+    "ace": ["🃏", "Ace of Nothing"],
+    "add": ["➕", "Plus One"],
+    "bee": ["🍯", "Honey Hex"],
+    "dab": ["🕺", "Hit the Dab"],
+    "fee": ["💸", "Convenience Fee"],
+    "deadbeef": ["🧟", "Deadbeef Protocol"],
+    "cafebabe": ["🧙", "Bytecode Wizard"],
+    "decafbad": ["🥴", "Decaf Gone Bad"]
+  };
+  /* every word that can be spelled with a-f; any of these found in either UUID feeds the "Hex Poet" badge */
+  const HEX_WORDS = [
+    "ace","add","bad","bed","bee","cab","cad","dab","dad","ebb","eff","fab","fad","fed","fee",
+    "abba","abed","aced","babe","bade","bead","beef","cafe","cede","dace","deaf","dead","deed","face","fade","feed",
+    "added","ceded","decaf","ebbed","faced","faded",
+    "accede","beaded","bedded","beefed","cabbed","dabbed","decade","deface","efface","facade",
+    "acceded","defaced","effaced",
+    "deadbeef","decafbad","feedface","cafebabe"
+  ];
+ 
+  function badges(a, b, cmp){
+    const x = a.replace(/-/g,""), y = b.replace(/-/g,"");
+    const out = [], seen = new Set();
+    const add = (e, name, tip) => { if (!seen.has(e)) { seen.add(e); out.push({ e, name, tip }); } };
+    const hit = re => (x.match(re) || y.match(re) || [null])[0];            // first match in either UUID
+    const rule = (re, e, name, tipOf) => { const m = hit(re); if (m) add(e, name, tipOf ? tipOf(m) : `has "${m}"`); };
+    const count = (str, c) => str.split(c).length - 1;
+    const hexSum = str => [...str].reduce((n, c) => n + parseInt(c, 16), 0);
+    const tally = [...x].reduce((m, c) => (m[c] = (m[c] || 0) + 1, m), {});
+ 
+    // earned by everyone
+    add(a < b ? "🎩" : "🏴‍☠️", a < b ? "Alphabetical Gentleman" : "Reverse Alphabetical Outlaw", a < b ? "a before b" : "b before a");
+    const variant = { "8": ["🎱", "Eight Ball Variant"], "9": ["☁️", "Cloud Nine Variant"], "a": ["🐺", "Alpha Variant"], "b": ["🐝", "Bee Variant"] }[a[19]];
+    if (variant) add(variant[0], variant[1], `a's variant is ${a[19]}`);
+    const fav = Object.keys(tally).sort((p, q) => tally[q] - tally[p] || (p < q ? -1 : 1))[0];
+    const favEmoji = { "0":"🥔","1":"🥇","2":"🦆","3":"🔱","4":"🥝","5":"🖐️","6":"🎲","7":"🎰","8":"🕸️","9":"🌈","a":"🍎","b":"🫐","c":"🌊","d":"🐉","e":"🦅","f":"🔥" }[fav];
+    add(favEmoji, `Emotionally Attached to "${fav}"`, `a has the most "${fav}"`);
+ 
+    // earned by circumstance
+    if (cmp.match) add("🌌", "Violated Mathematics", "they matched. somehow.");
+    if (cmp.hits >= 7) add("🚨", "Suspiciously Good", "7 or more matches");
+    else if (cmp.hits >= 5) add("🏅", "Premium Participation Trophy", "5 or more matches");
+    else if (cmp.hits === 1) add("🪨", "Bare Minimum", "1 match");
+    if (x[0] === y[0]) add("👯", "Twin Peaks", "same first character");
+    if (x[31] === y[0]) add("⛓️", "Chain Link", "a ends where b starts");
+    if (x[31] === y[31]) add("🪞", "Bookend Symmetry", "same last character");
+    rule(/777/, "🍒", "Lucky Enough");
+    rule(/404/, "🔍", "Not Found");
+    rule(/1337/, "🕶️", "Elite (Unverified)");
+    for (const w in WORD_BADGES) if (x.includes(w) || y.includes(w)) add(WORD_BADGES[w][0], WORD_BADGES[w][1], WORD_BADGES[w][2] || `has "${w}"`);
+    const found = HEX_WORDS.filter(w => x.includes(w) || y.includes(w));
+    const maximal = found.filter(w => !found.some(o => o !== w && o.includes(w)));   // skip words sitting inside longer ones
+    if (maximal.length) add("📜", "Hex Poet: " + maximal.slice(0, 4).join(", ").toUpperCase() + (maximal.length > 4 ? " +" + (maximal.length - 4) : ""),
+      "has " + maximal.map(w => `"${w}"`).join(", "));
+    rule(/\d{10,}/, "🧮", "Calculator Brain", m => `${m.length} digits in a row`);
+    rule(/[a-f]{6,}/, "🍲", "Alphabet Soup", m => `has "${m}"`);
+    rule(/012|123|234|345|456|567|678|789|89a|9ab|abc|bcd|cde|def/, "📈", "Line Goes Up");
+    rule(/210|321|432|543|654|765|876|987|a98|ba9|cba|dcb|edc|fed/, "📉", "Line Goes Down");
+    if (hit(/(.)\1\1\1/)) rule(/(.)\1\1\1/, "🧱", "Stuttering Stairway");
+    else rule(/(.)\1\1/, "🧿", "Triple Threat");
+    if (count(x, "0") >= 4 || count(y, "0") >= 4) add("🕳️", "Hole Collector", "4 or more zeros");
+    if (count(x, "f") >= 4 || count(y, "f") >= 4) add("🫡", "Press F to Pay Respects", "4 or more f's");
+    if (new Set(x).size <= 10 || new Set(y).size <= 10) add("🧘", "Minimalist", "10 or fewer different characters");
+    if (new Set(x).size === 16 || new Set(y).size === 16) add("🎨", "Full Palette", "uses all 16 characters");
+    if ((hexSum(x) + hexSum(y)) % 7 === 0) add("🍀", "Digit Sum Divisible by Seven (Allegedly)", "digits add up to a multiple of 7. allegedly.");
+    return out;
+  }
+  function renderBadges(list, animate){
+    const box = $("badges"); box.innerHTML = "";
+    if (!list.length) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    const head = document.createElement("div"); head.className = "label"; head.textContent = "🎖️ BADGES EARNED"; box.append(head);
+    list.forEach((bd, i) => {
+      const chip = document.createElement("span"); chip.className = "badge";
+      const em = document.createElement("b"); em.textContent = bd.e;
+      chip.append(em, bd.name); box.append(chip);
+      chip.dataset.tip = bd.tip; chip.tabIndex = 0;       // tooltip shows on hover, or on tap/focus for touch screens
+      if (animate){                                   // pop in one at a time after the verdict lands
+        chip.style.visibility = "hidden";
+        setTimeout(() => { chip.style.visibility = "visible"; pop(chip, 3.4); sfxBadge(i); }, 800 + i * 180);
+      }
+    });
+  }
+ 
   /* ---------- roll via worker (server generates the UUIDs and tracks the all-time record) ---------- */
   const API = "https://uuidleapi.stevemccroskey.com";
   async function rollRemote(){
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 6000);
-
+ 
     try {
       const r = await fetch(API + "/roll", {
         method: "POST",
         signal: ctl.signal
       });
-
+ 
       if (!r.ok) return null;
-
+ 
       const d = await r.json();
-
+ 
       if (typeof d.a !== "string" || typeof d.b !== "string") return null;
-
+ 
       return {
         a: d.a,
         b: d.b,
         best: Number(d.best) || 0,
         today: Number(d.today) || 0,
         newBest: d.newBest === true,
-        newDailyBest: d.newDailyBest === true
+        newDailyBest: d.newDailyBest === true,
+        rolls: typeof d.rolls === "number" ? d.rolls : null
       };
     } catch(e) {
       return null;
@@ -242,7 +366,27 @@
       clearTimeout(t);
     }
   }
-
+ 
+  /* ---------- live "rolls today" counter: synced from the worker, then ticks up on its own every second ---------- */
+  let liveRolls = null;
+  const renderRolls = () => { $("rollsLive").textContent = "🎲 ROLLS TODAY: " + liveRolls.toLocaleString("en-US") + " 🎲"; };
+  function syncRolls(n){
+    if (!Number.isFinite(n)) return;                               // null/undefined from a failed or older worker: ignore
+    liveRolls = liveRolls === null ? n : Math.max(liveRolls, n);   // never jump backwards
+    $("rollsLive").classList.remove("hidden"); renderRolls();
+  }
+  setInterval(() => {
+    if (liveRolls === null) return;
+    liveRolls += 5_000_000 + Math.floor(Math.random() * 95_000_000);   // +5 to 100 million per second, client-side only
+    renderRolls();
+  }, 1000);
+  (async () => {                                                   // initial value, so it shows before anyone rolls
+    try {
+      const r = await fetch(API + "/rolls");
+      if (r.ok) syncRolls(Number((await r.json()).rolls));
+    } catch(e){}
+  })();
+ 
   /* ---------- apology fetch ---------- */
   const FALLBACK = "my bad bro. 🙏";
   async function apologyText(){
@@ -297,27 +441,171 @@
     setTimeout(() => document.body.classList.remove("shake"), 3200);
   }
  
+  /* ---------- sound: synthesized with WebAudio (no files). Starts on the roll click, which satisfies autoplay rules ---------- */
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let actx = null, noiseBuf = null, muted = false;
+  try { muted = localStorage.getItem("uuidle_muted") === "1"; } catch(e){}
+  function audio(){
+    if (!AC || muted) return null;
+    if (!actx) actx = new AC();
+    if (actx.state === "suspended") actx.resume();
+    return actx;
+  }
+  function tone(freq, dur, o = {}){
+    const c = audio(); if (!c) return;
+    const t0 = c.currentTime + (o.delay || 0), vol = o.vol || .15;
+    const osc = c.createOscillator(), g = c.createGain();
+    osc.type = o.type || "sine"; osc.frequency.setValueAtTime(freq, t0);
+    if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq * o.slide), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + .01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g).connect(c.destination); osc.start(t0); osc.stop(t0 + dur + .02);
+  }
+  function noise(dur, vol, freq, delay = 0){
+    const c = audio(); if (!c) return;
+    if (!noiseBuf){
+      noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const t0 = c.currentTime + delay;
+    const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = noiseBuf; f.type = "bandpass"; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f).connect(g).connect(c.destination); src.start(t0, Math.random() * .5); src.stop(t0 + dur + .02);
+  }
+  const sfxSpin = () => tone(110, 1.4, { type: "sawtooth", vol: .05, slide: 6 });                 // rising whirr while the UUIDs scramble
+  function sfxLock(i, m){                                                                         // rises in pitch as the lock-ins progress
+    const f = 260 * Math.pow(2, i / 20);
+    if (m){ tone(f * 2, .3, { vol: .16 }); tone(f * 3, .22, { vol: .07, delay: .02 }); }          // match: bright chime
+    else tone(f * .5, .08, { type: "triangle", vol: .09 });                                       // miss: dull tick
+  }
+  function sfxDrumroll(ms){ for (let t = 0; t < ms; t += 38) noise(.05, .03 + .17 * (t / ms), 1800, t / 1000); }
+  function sfxImpact(){ tone(90, .6, { vol: .35, slide: .35 }); noise(.5, .25, 400); }
+  function sfxWin(){
+    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => tone(f, .35, { type: "triangle", vol: .16, delay: i * .09 }));
+    [523.25, 659.25, 783.99, 1046.5].forEach(f => tone(f, 1.4, { vol: .1, delay: .6 }));
+  }
+  function sfxLose(){                                                                             // sad trombone
+    [[311, 0], [294, .35], [277, .7]].forEach(([f, dl]) => tone(f, .3, { type: "sawtooth", vol: .1, slide: .96, delay: dl }));
+    tone(262, 1.1, { type: "sawtooth", vol: .12, slide: .55, delay: 1.05 });
+  }
+  const sfxBadge = i => tone(500 + i * 70, .14, { vol: .1, slide: 1.6 });
+  const setMuteIcon = () => { $("mute").textContent = muted ? "🔇" : "🔊"; };
+  setMuteIcon();
+  $("mute").addEventListener("click", () => {
+    muted = !muted;
+    try { localStorage.setItem("uuidle_muted", muted ? "1" : "0"); } catch(e){}
+    setMuteIcon();
+    if (!muted) tone(660, .12, { vol: .1, slide: 1.5 });                                          // confirmation blip
+  });
+ 
+  /* ---------- dramatic reveal: characters lock in one by one, grid squares follow (~5-6s) ---------- */
+  const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  function pop(el, big){
+    if (REDUCED) return;
+    el.animate([
+      { transform: `scale(${big}) translateY(-12px)`, opacity: 0, filter: "blur(8px)" },
+      { transform: "scale(.85)", opacity: 1, filter: "blur(0)", offset: .65 },
+      { transform: "scale(1)" }
+    ], { duration: 420, easing: "cubic-bezier(.2,.9,.3,1.3)" });
+  }
+  function slam(el){
+    if (REDUCED) return;
+    el.animate([
+      { transform: "scale(5) rotate(-10deg)", opacity: 0 },
+      { transform: "scale(.85) rotate(2deg)", opacity: 1, offset: .6 },
+      { transform: "scale(1) rotate(0)" }
+    ], { duration: 700, easing: "cubic-bezier(.2,.9,.3,1.2)" });
+  }
+  async function reveal(a, b){
+    const hex = "0123456789abcdef";
+    const cmp = compare(a, b);
+    const x = a.replace(/-/g,""), y = b.replace(/-/g,"");
+    const t = REDUCED ? 0.1 : 1;                       // reduced motion: same order, 10% of the time, no transforms
+ 
+    const build = (el, str) => {
+      el.innerHTML = ""; const spans = [];
+      for (const ch of str){
+        if (ch === "-") { el.append("-"); continue; }
+        const sp = document.createElement("span");
+        sp.className = "sc"; sp.style.display = "inline-block"; sp.textContent = hex[Math.random()*16|0];
+        el.append(sp); spans.push(sp);
+      }
+      return spans;
+    };
+    const A = build($("u1"), a), B = build($("u2"), b);
+ 
+    const grid = $("grid"); grid.textContent = "";    // squares exist from the start but stay invisible, so layout does not jump
+    const sq = cmp.marks.map((m, i) => {
+      const s = document.createElement("span");
+      s.className = "sq"; s.textContent = m ? "🟩" : "🟥";
+      grid.append(s); if (i % 8 === 7 && i < 31) grid.append("\n");
+      return s;
+    });
+ 
+    $("result").classList.remove("hidden");
+    const v = $("verdict"); v.className = ""; v.textContent = "🥁";
+    $("score").textContent = ""; $("best").textContent = "";            // nothing that hints at the result until the reveal ends
+    $("badges").classList.add("hidden"); $("apology").classList.add("hidden");
+    $("share").style.visibility = "hidden";
+    const drum = REDUCED ? null : v.animate(
+      [{ transform: "rotate(-14deg) scale(1)" }, { transform: "rotate(14deg) scale(1.2)" }],
+      { duration: 110, direction: "alternate", iterations: Infinity }
+    );
+ 
+    const done = Array(32).fill(false);
+    const tick = setInterval(() => {
+      for (let i = 0; i < 32; i++) if (!done[i]){
+        A[i].textContent = hex[Math.random()*16|0]; B[i].textContent = hex[Math.random()*16|0];
+      }
+    }, 60);
+    const delay = i => i < 28 ? 130 : [250, 320, 420, 650][i - 28];   // 3.6s steady, then a slowing drumroll for the last four
+ 
+    try {
+      for (let i = 0; i < 32; i++){
+        if (i === 28) sfxDrumroll(2300 * t);             // roll covers the last four locks plus the beat before the verdict
+        await sleep(delay(i) * t);
+        done[i] = true;
+        const m = cmp.marks[i];
+        A[i].textContent = x[i]; B[i].textContent = y[i];
+        for (const el of [A[i], B[i]]){
+          el.className = m ? "m" : "x";               // same classes paint() uses, so the final look is identical
+          pop(el, m ? 4.2 : 2.6);
+        }
+        sq[i].style.visibility = "visible"; pop(sq[i], m ? 3.4 : 2.2);
+        sfxLock(i, m);
+        if (m && !REDUCED) burst(16);
+      }
+      await sleep(700 * t);                            // beat of silence before the verdict
+    } finally {
+      clearInterval(tick);
+      if (drum) drum.cancel();
+    }
+  }
+ 
   /* ---------- render ---------- */
   let shareText = "", shareBase = "", apologyPromise = Promise.resolve("");
-
+ 
   async function show(state, animate, pre) {
     const { a, b, day } = state;
     const cmp = compare(a, b);
-
+ 
     $("u1").textContent = a;
     $("u2").textContent = b;
-
+ 
     paint($("u1"), a, b);
     paint($("u2"), b, a);
-
+ 
     $("result").classList.remove("hidden");
-
+ 
     const v = $("verdict");
     const ap = $("apology");
-
-    $("grid").textContent = gridText(cmp.marks);
+ 
+    if (!$("grid").childElementCount) $("grid").textContent = gridText(cmp.marks);
     $("score").textContent = cmp.hits + "/32 characters matched";
-
+ 
     $("best").textContent = [
       state.newBest
         ? "⭐⭐ NEW ALL-TIME GLOBAL BEST ⭐⭐"
@@ -326,7 +614,7 @@
           : state.best != null
             ? "All-time best: " + state.best + "/32"
             : "",
-
+ 
       state.newDailyBest
         ? "🔥 NEW DAILY BEST 🔥"
         : state.today != null && cmp.hits === state.today
@@ -335,12 +623,15 @@
             ? "Today's best: " + state.today + "/32"
             : ""
     ].filter(Boolean).join("\n");
-
+ 
+    const bl = badges(a, b, cmp);
+    renderBadges(bl, animate);
+ 
     const dayNumber = Math.floor(
       (new Date(day + "T00:00:00") - new Date("2026-10-12T00:00:00")) /
       86400000
     ) + 1;
-
+ 
     shareBase =
       `UUIDLE #${dayNumber} ${cmp.match ? "🏆" : "💀"}\n` +
         [
@@ -349,51 +640,51 @@
             : state.best != null && cmp.hits === state.best
               ? "⭐ TIES ALL-TIME BEST"
               : "",
-
+ 
           state.newDailyBest
             ? "🔥 NEW DAILY BEST"
             : state.today != null && cmp.hits === state.today
               ? "⭐ TIES DAILY BEST"
               : "",
-
+ 
           cmp.match ? "⭐⭐⭐ EXACT MATCH" : ""
         ].filter(Boolean).join("\n") +
         "\n" +
-        `${gridText(cmp.marks)}\n${cmp.hits}/32 matched`;
-
+        `${gridText(cmp.marks)}\n${bl.map(k => k.e).join("")}\n${cmp.hits}/32 matched`;
+ 
     shareText = shareBase;
-
+ 
     if (cmp.match) {
       v.className = "win";
       v.textContent = "🎉 IT'S A MATCH!!! 🎉";
       ap.classList.add("hidden");
-
+ 
       if (animate) celebrate();
-
+ 
     } else if (state.newBest) {
       v.className = "win";
       v.textContent = "⭐⭐ GLOBAL BEST ⭐⭐";
       ap.classList.add("hidden");
-
+ 
       shareText = shareBase + "\nhttps://uuidle.stevemccroskey.com";
-
+ 
       if (animate) celebrate();
-
+ 
     } else {
       v.className = "lose";
       v.textContent = "💔 NO MATCH 💔";
-
+ 
       ap.classList.add("hidden");
-
+ 
       let msg = pre || state.apology;
-
+ 
       if (!msg) {
         try {
           apologyPromise = apologyText();
           const got = await apologyPromise;
-
+ 
           msg = got || FALLBACK;
-
+ 
           if (got) {
             state.apology = got;
             saveState(state);
@@ -403,14 +694,14 @@
           msg = FALLBACK;
         }
       }
-
+ 
       ap.textContent = msg;
       ap.classList.remove("hidden");
-
+ 
       shareText = shareBase + " - " + msg + "\nhttps://uuidle.stevemccroskey.com";
     }
   }
-
+ 
  
   /* ---------- roll ---------- */
   function lock(){ $("go").disabled = true; $("go").textContent = "⏳ COME BACK TOMORROW"; $("lockmsg").textContent = "One roll per day. Resets at 2:00 AWST."; }
@@ -418,11 +709,13 @@
   $("go").addEventListener("click", async () => {
     if (loadState() && !params.has("reset")) return;
     $("go").disabled = true;
+    sfxSpin();
     const hex = "0123456789abcdef";
     const spin = setInterval(() => {
       for (const id of ["u1","u2"]) $(id).textContent = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, () => hex[Math.random()*16|0]);
     }, 50);
     const remote = await rollRemote();       // null if the worker is unreachable, then local generation is used
+    if (remote) syncRolls(remote.rolls);
     const a = remote ? remote.a : uuidv4(); 
     let b = remote ? remote.b : uuidv4();
     if (params.has("win")) b = a;            // test hook: ?win forces a match
@@ -441,7 +734,12 @@
     if (got) state.apology = got;
     saveState(state);
     lock();
-    show(state, true, got || FALLBACK);
+    try { await reveal(a, b); } catch(e){ console.error("reveal failed:", e); }
+    await show(state, true, got || FALLBACK);
+    slam($("verdict"));
+    sfxImpact();
+    if (a === b || state.newBest) sfxWin(); else sfxLose();
+    $("share").style.visibility = "";
   });
  
   $("share").addEventListener("click", async () => {
