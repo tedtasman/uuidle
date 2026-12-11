@@ -7,5 +7,5 @@
 		"enabled": true
 	},
 	"upload_source_maps": true,
-  "kv_namespaces": [{ "binding": "RECORD", "id": "PASTE_KV_NAMESPACE_ID" }]
+  "kv_namespaces": [{ "binding": "RECORD", "id": "a547e3243e5045449260d7913a217c20" }]
 }
