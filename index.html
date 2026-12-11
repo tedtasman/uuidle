@@ -257,7 +257,7 @@
     $("grid").textContent = gridText(cmp.marks);
     $("score").textContent = cmp.hits + "/32 characters matched";
     $("best").textContent = cmp.hits == state.best ? "That's" + (state.newBest ? " " : " tied for the ") + "the global best roll ever!" : (state.best != null ? "All-time best across all players: " + state.best + "/32" : "");
-    shareBase = `UUIDLE ${day} ${cmp.match ? "🏆" : "💀"}\n\n${gridText(cmp.marks)}\n\n${cmp.hits}/32 matched` + (cmp.hits == state.best ? " - ⭐ Ties global best" : (state.newBest ? " - ⭐⭐ New global best": (cmp.match ? " — ⭐⭐⭐ EXACT MATCH" : "")));
+    shareBase = `UUIDLE ${day} ${cmp.match ? "🏆" : "💀"}\n\n${gridText(cmp.marks)}\n\n${cmp.hits}/32 matched` + (state.newBest ? (cmp.hits == state.best ? " - ⭐ Ties global best" : " - ⭐⭐ New global best") : (cmp.match ? " — ⭐⭐⭐ EXACT MATCH" : ""));
     shareText = shareBase;
     if (cmp.match){
       v.className = "win"; v.textContent = "🎉 IT'S A MATCH!!! 🎉"; ap.classList.add("hidden");
