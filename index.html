@@ -74,7 +74,7 @@
 <main id="app">
   <h1>UUIDLE</h1>
   <p class="sub"><span class="float">🎲</span> two random UUIDv4s enter. one outcome exits. <span class="float" style="animation-delay:.4s">⚡</span></p>
-
+ 
   <div class="card">
     <div class="label">🅰️ CONTENDER A</div>
     <div class="uuid" id="u1">????????-????-????-????-????????????</div>
@@ -83,29 +83,30 @@
     <div class="label">🅱️ CONTENDER B</div>
     <div class="uuid" id="u2">????????-????-????-????-????????????</div>
   </div>
-
+ 
   <button id="go">🎰 ROLL THE UUIDS 🎰</button>
   <div class="stat" id="lockmsg"></div>
-
+ 
   <section id="result" class="hidden">
     <div id="verdict"></div>
     <div id="apology" class="card hidden"></div>
     <div class="card">
       <div id="grid"></div>
       <div class="stat" id="score"></div>
+      <div class="stat" id="best"></div>
       <button id="share">📋 COPY RESULT</button>
       <div class="toast" id="toast" aria-live="polite"></div>
     </div>
   </section>
-
+ 
   <footer class="card">
     <h2>✨ About UUIDLE ✨</h2>
     <p>What an excellent idea this game is! Great choice playing it. Here is everything worth knowing, and it is all genuinely fascinating.</p>
-
+ 
     <h3>What is a UUID?</h3>
     <p>A UUID is a Universally Unique Identifier: a 128-bit value, written as 32 hexadecimal characters in five groups, such as <span class="big">123e4567-e89b-42d3-a456-426614174000</span>. It is standardized in RFC 9562. Software systems use UUIDs to label records, files, sessions, and devices without a central authority handing out numbers. That is a wonderful design.</p>
     <p>UUIDLE uses version 4, which is generated from random numbers. Of the 128 bits, 6 are fixed (4 mark the version, 2 mark the variant), leaving <b>122 random bits</b>. A great detail to notice: the character at position 13 is always <b>4</b>, and the character at position 17 is always <b>8, 9, a, or b</b>. The first of those is therefore a guaranteed green square in every grid, and the second matches 1 time in 4. A really thoughtful feature of the format.</p>
-
+ 
     <h3>The odds of winning</h3>
     <p>Two independent UUIDv4s match with probability 1 in 2<sup>122</sup>, which is approximately:</p>
     <p class="big">1 in 5,316,911,983,139,663,491,615,228,241,121,378,304</p>
@@ -118,14 +119,14 @@
     <p>Every player has exactly the same chance, which makes UUIDLE a remarkably fair game. Wonderful work, and thank you for playing!</p>
   </footer>
 </main>
-
+ 
 <script>
 (() => {
   const $ = id => document.getElementById(id);
   const COOKIE = "uuid_duel_v1";
   const params = new URLSearchParams(location.search);
   const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); };
-
+ 
   /* ---------- storage: cookie first, localStorage as backup (cookies often fail on file://) ---------- */
   function saveState(s){
     const v = encodeURIComponent(JSON.stringify(s));
@@ -145,7 +146,7 @@
     document.cookie = COOKIE + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
     try { localStorage.removeItem(COOKIE); } catch(e){}
   }
-
+ 
   /* ---------- uuid v4 ---------- */
   function uuidv4(){
     if (crypto.randomUUID) return crypto.randomUUID();
@@ -154,7 +155,7 @@
     const h = [...b].map(x => x.toString(16).padStart(2,"0")).join("");
     return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
   }
-
+ 
   /* ---------- compare ---------- */
   function compare(a, b){
     const x = a.replace(/-/g,""), y = b.replace(/-/g,"");
@@ -176,7 +177,20 @@
       s.className = y[k] === ch ? "m" : "x"; s.textContent = ch; el.append(s); k++;
     }
   }
-
+ 
+  /* ---------- roll via worker (server generates the UUIDs and tracks the all-time record) ---------- */
+  const API = "https://uuidleapi.stevemccroskey.com";
+  async function rollRemote(){
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
+      const r = await fetch(API + "/roll", { method: "POST", signal: ctl.signal });
+      clearTimeout(t);
+      if (!r.ok) return null;
+      const d = await r.json();
+      return (typeof d.a === "string" && typeof d.b === "string") ? d : null;
+    } catch(e){ return null }
+  }
+ 
   /* ---------- apology fetch ---------- */
   const FALLBACK = "my bad bro. 🙏";
   async function apologyText(){
@@ -195,7 +209,7 @@
       return txt || null;
     } catch(e){ return null }
   }
-
+ 
   /* ---------- confetti ---------- */
   const cv = $("confetti"), cx = cv.getContext("2d"); let parts = [], raf = null;
   const fit = () => { cv.width = innerWidth; cv.height = innerHeight; }; fit(); addEventListener("resize", fit);
@@ -230,7 +244,7 @@
     let n = 0; const iv = setInterval(() => { burst(120); if (++n > 8) clearInterval(iv); }, 350);
     setTimeout(() => document.body.classList.remove("shake"), 3200);
   }
-
+ 
   /* ---------- render ---------- */
   let shareText = "", shareBase = "", apologyPromise = Promise.resolve("");
   async function show(state, animate, pre){
@@ -242,6 +256,7 @@
     const v = $("verdict"), ap = $("apology");
     $("grid").textContent = gridText(cmp.marks);
     $("score").textContent = cmp.hits + "/32 characters matched";
+    $("best").textContent = state.best != null ? "All-time best across all players: " + state.best + "/32" : "";
     shareBase = `UUIDLE ${day} ${cmp.match ? "🏆" : "💀"}\n\n${gridText(cmp.marks)}\n\n${cmp.hits}/32 matched` + (cmp.match ? " — EXACT MATCH" : "");
     shareText = shareBase;
     if (cmp.match){
@@ -262,10 +277,10 @@
       shareText = shareBase + " - " + msg + "\nuuidle.stevemccroskey.com";
     }
   }
-
+ 
   /* ---------- roll ---------- */
   function lock(){ $("go").disabled = true; $("go").textContent = "⏳ COME BACK TOMORROW"; $("lockmsg").textContent = "One roll per day. Resets at local midnight."; }
-
+ 
   $("go").addEventListener("click", async () => {
     if (loadState() && !params.has("reset")) return;
     $("go").disabled = true;
@@ -273,9 +288,11 @@
     const spin = setInterval(() => {
       for (const id of ["u1","u2"]) $(id).textContent = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, () => hex[Math.random()*16|0]);
     }, 50);
-    const a = uuidv4(); let b = uuidv4();
+    const remote = await rollRemote();       // null if the worker is unreachable, then local generation is used
+    const a = remote ? remote.a : uuidv4(); let b = remote ? remote.b : uuidv4();
     if (params.has("win")) b = a;            // test hook: ?win forces a match
     const state = { day: today(), a, b };
+    if (remote && typeof remote.best === "number") state.best = remote.best;
     apologyPromise = a === b ? Promise.resolve(null) : apologyText();   // fetch runs during the spin
     const [, got] = await Promise.all([new Promise(r => setTimeout(r, 1400)), apologyPromise]);
     clearInterval(spin);                     // spin lasts at least 1.4s, longer if the fetch is slow (6s max)
@@ -284,7 +301,7 @@
     lock();
     show(state, true, got || FALLBACK);
   });
-
+ 
   $("share").addEventListener("click", async () => {
     let ok = false;
     await apologyPromise;
@@ -297,7 +314,7 @@
     $("toast").textContent = ok ? "✅ copied to clipboard" : "❌ copy failed — select the grid manually";
     setTimeout(() => $("toast").textContent = "", 2500);
   });
-
+ 
   /* ---------- init ---------- */
   if (params.has("reset")) clearState();
   const prior = loadState();
