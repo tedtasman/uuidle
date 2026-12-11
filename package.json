@@ -1,0 +1,14 @@
+{
+  "name": "uuidle-record",
+  "private": true,
+  "scripts": {
+    "types": "wrangler types",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5",
+    "wrangler": "^4"
+  }
+}
