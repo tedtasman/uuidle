@@ -67,6 +67,7 @@
   footer ul{padding-left:1.2em;margin:.4em 0}
   footer li{margin:.3em 0}
   @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+  #best {white-space: pre-line;}
 </style>
 </head>
 <body>
@@ -74,6 +75,7 @@
 <main id="app">
   <h1>UUIDLE</h1>
   <p class="sub"><span class="float">🎲</span> two random UUIDv4s enter. one outcome exits. <span class="float" style="animation-delay:.4s">⚡</span></p>
+  <p class="sub" id="dayNumber"></p>
  
   <div class="card">
     <div class="label">🅰️ CONTENDER A</div>
@@ -125,8 +127,18 @@
   const $ = id => document.getElementById(id);
   const COOKIE = "uuid_duel_v1";
   const params = new URLSearchParams(location.search);
-  const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); };
- 
+  const today = () => new Date().toISOString().slice(0, 10); 
+  const getDayNumber = () => {
+    const start = Date.UTC(2026, 9, 12); // October 12, 2026
+    const now = new Date();
+    const utcToday = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate()
+    );
+    return Math.floor((utcToday - start) / 86400000) + 1;
+  };
+  $("dayNumber").textContent = `✨ UUIDLE DAY ${getDayNumber()} ✨`;
   /* ---------- storage: cookie first, localStorage as backup (cookies often fail on file://) ---------- */
   function saveState(s){
     const v = encodeURIComponent(JSON.stringify(s));
@@ -181,16 +193,36 @@
   /* ---------- roll via worker (server generates the UUIDs and tracks the all-time record) ---------- */
   const API = "https://uuidleapi.stevemccroskey.com";
   async function rollRemote(){
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 6000);
+
     try {
-      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
-      const r = await fetch(API + "/roll", { method: "POST", signal: ctl.signal });
-      clearTimeout(t);
+      const r = await fetch(API + "/roll", {
+        method: "POST",
+        signal: ctl.signal
+      });
+
       if (!r.ok) return null;
+
       const d = await r.json();
-      return (typeof d.a === "string" && typeof d.b === "string") ? d : null;
-    } catch(e){ return null }
+
+      if (typeof d.a !== "string" || typeof d.b !== "string") return null;
+
+      return {
+        a: d.a,
+        b: d.b,
+        best: Number(d.best) || 0,
+        today: Number(d.today) || 0,
+        newBest: d.newBest === true,
+        newDailyBest: d.newDailyBest === true
+      };
+    } catch(e) {
+      return null;
+    } finally {
+      clearTimeout(t);
+    }
   }
- 
+
   /* ---------- apology fetch ---------- */
   const FALLBACK = "my bad bro. 🙏";
   async function apologyText(){
@@ -247,41 +279,121 @@
  
   /* ---------- render ---------- */
   let shareText = "", shareBase = "", apologyPromise = Promise.resolve("");
-  async function show(state, animate, pre){
+
+  async function show(state, animate, pre) {
     const { a, b, day } = state;
     const cmp = compare(a, b);
-    $("u1").textContent = a; $("u2").textContent = b;
-    paint($("u1"), a, b); paint($("u2"), b, a);
+
+    $("u1").textContent = a;
+    $("u2").textContent = b;
+
+    paint($("u1"), a, b);
+    paint($("u2"), b, a);
+
     $("result").classList.remove("hidden");
-    const v = $("verdict"), ap = $("apology");
+
+    const v = $("verdict");
+    const ap = $("apology");
+
     $("grid").textContent = gridText(cmp.marks);
     $("score").textContent = cmp.hits + "/32 characters matched";
-    $("best").textContent = cmp.hits == state.best ? "That's" + (state.newBest ? " " : " tied for the ") + "the global best roll ever!" : (state.best != null ? "All-time best across all players: " + state.best + "/32" : "");
-    shareBase = `UUIDLE ${day} ${cmp.match ? "🏆" : "💀"}\n\n${gridText(cmp.marks)}\n\n${cmp.hits}/32 matched` + (cmp.hits == state.best ? (state.newBest ?  " - ⭐⭐ New global best" : " - ⭐ Ties global best") : (cmp.match ? " — ⭐⭐⭐ EXACT MATCH" : ""));
+
+    $("best").textContent = [
+      state.newBest
+        ? "⭐⭐ NEW ALL-TIME GLOBAL BEST ⭐⭐"
+        : state.best != null && cmp.hits === state.best
+          ? "⭐ Ties all-time best across all players"
+          : state.best != null
+            ? "All-time best: " + state.best + "/32"
+            : "",
+
+      state.newDailyBest
+        ? "🔥 NEW DAILY BEST 🔥"
+        : state.today != null && cmp.hits === state.today
+          ? "⭐ Ties today's best"
+          : state.today != null
+            ? "Today's best: " + state.today + "/32"
+            : ""
+    ].filter(Boolean).join("\n");
+
+    const dayNumber = Math.floor(
+      (new Date(day + "T00:00:00") - new Date("2026-10-12T00:00:00")) /
+      86400000
+    ) + 1;
+
+    shareBase =
+      `UUIDLE #${dayNumber} ${cmp.match ? "🏆" : "💀"}\n` +
+        [
+          state.newBest
+            ? "⭐⭐ NEW ALL-TIME BEST"
+            : state.best != null && cmp.hits === state.best
+              ? "⭐ TIES ALL-TIME BEST"
+              : "",
+
+          state.newDailyBest
+            ? "🔥 NEW DAILY BEST"
+            : state.today != null && cmp.hits === state.today
+              ? "⭐ TIES DAILY BEST"
+              : "",
+
+          cmp.match ? "⭐⭐⭐ EXACT MATCH" : ""
+        ].filter(Boolean).join("\n") +
+        "\n" +
+        `${gridText(cmp.marks)}\n${cmp.hits}/32 matched`;
+
     shareText = shareBase;
-    if (cmp.match){
-      v.className = "win"; v.textContent = "🎉 IT'S A MATCH!!! 🎉"; ap.classList.add("hidden");
+
+    if (cmp.match) {
+      v.className = "win";
+      v.textContent = "🎉 IT'S A MATCH!!! 🎉";
+      ap.classList.add("hidden");
+
       if (animate) celebrate();
-    } else if (state.newBest && animate) {
-      celebrate();
+
+    } else if (state.newBest) {
+      v.className = "win";
+      v.textContent = "⭐⭐ GLOBAL BEST ⭐⭐";
+      ap.classList.add("hidden");
+
+      shareText = shareBase + "\nhttps://uuidle.stevemccroskey.com";
+
+      if (animate) celebrate();
+
     } else {
-      v.className = "lose"; v.textContent = "💔 NO MATCH 💔";
-      ap.classList.add("hidden");              // stays hidden until the text is in hand
-      let msg = pre || state.apology;          // fetched during the spin, or saved in the cookie
-      if (!msg){                               // only a reload after a failed fetch gets here
-        apologyPromise = apologyText();
-        const got = await apologyPromise;
-        msg = got || FALLBACK;
-        if (got){ state.apology = got; saveState(state); }   // fallback is not saved, so a reload retries
+      v.className = "lose";
+      v.textContent = "💔 NO MATCH 💔";
+
+      ap.classList.add("hidden");
+
+      let msg = pre || state.apology;
+
+      if (!msg) {
+        try {
+          apologyPromise = apologyText();
+          const got = await apologyPromise;
+
+          msg = got || FALLBACK;
+
+          if (got) {
+            state.apology = got;
+            saveState(state);
+          }
+        } catch (err) {
+          console.error("Failed to fetch apology:", err);
+          msg = FALLBACK;
+        }
       }
+
       ap.textContent = msg;
       ap.classList.remove("hidden");
+
       shareText = shareBase + " - " + msg + "\nhttps://uuidle.stevemccroskey.com";
     }
   }
+
  
   /* ---------- roll ---------- */
-  function lock(){ $("go").disabled = true; $("go").textContent = "⏳ COME BACK TOMORROW"; $("lockmsg").textContent = "One roll per day. Resets at local midnight."; }
+  function lock(){ $("go").disabled = true; $("go").textContent = "⏳ COME BACK TOMORROW"; $("lockmsg").textContent = "One roll per day. Resets at 00:00 UTC."; }
  
   $("go").addEventListener("click", async () => {
     if (loadState() && !params.has("reset")) return;
@@ -291,11 +403,18 @@
       for (const id of ["u1","u2"]) $(id).textContent = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, () => hex[Math.random()*16|0]);
     }, 50);
     const remote = await rollRemote();       // null if the worker is unreachable, then local generation is used
-    const a = remote ? remote.a : uuidv4(); let b = remote ? remote.b : uuidv4();
-    const newBest = remote ? remote.newBest : false;
+    const a = remote ? remote.a : uuidv4(); 
+    let b = remote ? remote.b : uuidv4();
     if (params.has("win")) b = a;            // test hook: ?win forces a match
-    const state = { day: today(), a, b, newBest };
-    if (remote && typeof remote.best === "number") state.best = remote.best;
+    const state = {
+      day: today(),
+      a,
+      b,
+      best: remote ? remote.best : null,
+      today: remote ? remote.today : null,
+      newBest: remote ? remote.newBest : false,
+      newDailyBest: remote ? remote.newDailyBest : false
+    };
     apologyPromise = a === b ? Promise.resolve(null) : apologyText();   // fetch runs during the spin
     const [, got] = await Promise.all([new Promise(r => setTimeout(r, 1400)), apologyPromise]);
     clearInterval(spin);                     // spin lasts at least 1.4s, longer if the fetch is slow (6s max)
