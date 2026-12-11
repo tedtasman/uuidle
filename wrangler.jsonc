@@ -1,16 +1,11 @@
 {
-  "name": "uuidle-record",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-12-01",
-
-  // Create with: npx wrangler kv namespace create RECORD  (paste the returned id)
-  "kv_namespaces": [{ "binding": "RECORD", "id": "PASTE_KV_NAMESPACE_ID" }],
-
-  // namespace_id is an integer string, unique across your account. Pick one the other Worker doesn't use.
-  "ratelimits": [
-    { "name": "LIMITER", "namespace_id": "4207", "simple": { "limit": 10, "period": 60 } }
-  ],
-
-  // Optional: serve from a custom domain instead of *.workers.dev
-  "routes": [{ "pattern": "uuidle-api.stevemccroskey.com", "custom_domain": true }]
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "uuidle",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-10",
+	"observability": {
+		"enabled": true
+	},
+	"upload_source_maps": true,
+  "kv_namespaces": [{ "binding": "RECORD", "id": "PASTE_KV_NAMESPACE_ID" }]
 }
