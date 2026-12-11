@@ -256,12 +256,14 @@
     const v = $("verdict"), ap = $("apology");
     $("grid").textContent = gridText(cmp.marks);
     $("score").textContent = cmp.hits + "/32 characters matched";
-    $("best").textContent = state.best != null ? "All-time best across all players: " + state.best + "/32" : "";
+    $("best").textContent = cmp.hits == state.best ? "That's" + (state.newBest ? " " : " tied for the ") + "the best roll ever!" : (state.best != null ? "All-time best across all players: " + state.best + "/32" : "");
     shareBase = `UUIDLE ${day} ${cmp.match ? "🏆" : "💀"}\n\n${gridText(cmp.marks)}\n\n${cmp.hits}/32 matched` + (cmp.match ? " — EXACT MATCH" : "");
     shareText = shareBase;
     if (cmp.match){
       v.className = "win"; v.textContent = "🎉 IT'S A MATCH!!! 🎉"; ap.classList.add("hidden");
       if (animate) celebrate();
+    } else if (state.newBest && animate) {
+      celebrate();
     } else {
       v.className = "lose"; v.textContent = "💔 NO MATCH 💔";
       ap.classList.add("hidden");              // stays hidden until the text is in hand
@@ -274,7 +276,7 @@
       }
       ap.textContent = msg;
       ap.classList.remove("hidden");
-      shareText = shareBase + " - " + msg + "\nuuidle.stevemccroskey.com";
+      shareText = shareBase + " - " + msg + "\nhttps://uuidle.stevemccroskey.com";
     }
   }
  
@@ -290,8 +292,9 @@
     }, 50);
     const remote = await rollRemote();       // null if the worker is unreachable, then local generation is used
     const a = remote ? remote.a : uuidv4(); let b = remote ? remote.b : uuidv4();
+    const newBest = remote ? remote.newBest : false;
     if (params.has("win")) b = a;            // test hook: ?win forces a match
-    const state = { day: today(), a, b };
+    const state = { day: today(), a, b, newBest };
     if (remote && typeof remote.best === "number") state.best = remote.best;
     apologyPromise = a === b ? Promise.resolve(null) : apologyText();   // fetch runs during the spin
     const [, got] = await Promise.all([new Promise(r => setTimeout(r, 1400)), apologyPromise]);

@@ -21,7 +21,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
 
     // The server generates the UUIDs, so the stored record can only ever be a real outcome.
     if (pathname === "/roll" && request.method === "POST") {
-        const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+        // const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
         // const { success } = await env.LIMITER.limit({ key: ip });
         // if (!success) return json({ error: "rate limited" }, 429);
 
@@ -33,9 +33,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
         for (let i = 0; i < 32; i++) if (x[i] === y[i]) hits++;
 
         const stored = Number(await env.RECORD.get("best")) || 0;
-        if (hits > stored) await env.RECORD.put("best", String(hits));
+        const newBest = hits > stored
+        if (newBest) await env.RECORD.put("best", String(hits));
 
-        return json({ a, b, hits, best: Math.max(stored, hits) });
+        return json({ a, b, hits, best: Math.max(stored, hits), newBest });
     }
 
     return json({ error: "not found" }, 404);
