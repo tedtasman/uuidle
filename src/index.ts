@@ -33,10 +33,39 @@ async function handle(request: Request, env: Env): Promise<Response> {
         for (let i = 0; i < 32; i++) if (x[i] === y[i]) hits++;
 
         const stored = Number(await env.RECORD.get("best")) || 0;
-        const newBest = hits > stored
-        if (newBest) await env.RECORD.put("best", String(hits));
+        let today = Number(await env.RECORD.get("today")) || 0;
 
-        return json({ a, b, hits, best: Math.max(stored, hits), newBest });
+        const date = new Date().toISOString().slice(0, 10);
+        const updated = await env.RECORD.get("updated") || "";
+
+        if (updated !== date) {
+        today = 0;
+        }
+
+        const newBest = hits > stored;
+        const newDailyBest = hits > today;
+
+        const best = Math.max(stored, hits);
+        const dailyBest = Math.max(today, hits);
+
+        if (newBest) {
+        await env.RECORD.put("best", String(best));
+        }
+
+        if (newDailyBest || updated !== date) {
+        await env.RECORD.put("today", String(dailyBest));
+        await env.RECORD.put("updated", date);
+        }
+
+        return json({
+        a,
+        b,
+        hits,
+        best,
+        today: dailyBest,
+        newBest,
+        newDailyBest
+        });
     }
 
     return json({ error: "not found" }, 404);
