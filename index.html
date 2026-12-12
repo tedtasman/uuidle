@@ -893,6 +893,7 @@
     const a = remote ? remote.a : uuidv4(); 
     let b = remote ? remote.b : uuidv4();
     if (params.has("win")) b = a;            // test hook: ?win forces a match
+    if (params.has("damn")) {b = a.slice(0, -1) + "g";}
     const state = {
       day: today(),
       a,
