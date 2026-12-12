@@ -12,7 +12,7 @@
     font-family:"Trebuchet MS","Comic Sans MS",system-ui,sans-serif;color:#fff;
     background:linear-gradient(120deg,#12002b,#3a0a7a,#7a0a6a,#0a3a7a,#12002b);
     background-size:400% 400%;animation:bg 14s ease infinite;
-    display:flex;justify-content:center;padding:24px 16px 60px;overflow-x:hidden;
+    display:flex;justify-content:center;padding:70px 16px 60px;overflow-x:hidden;
   }
   @keyframes bg{0%{background-position:0 50%}50%{background-position:100% 50%}100%{background-position:0 50%}}
   main{width:100%;max-width:640px;text-align:center;position:relative;z-index:2}
@@ -68,9 +68,25 @@
   .lose{color:#ff7aa8;text-shadow:0 0 14px #ff2b6a}
   #apology{font-style:italic;font-size:1.15rem;padding:6px 10px;white-space:pre-wrap;word-break:break-word}
   #grid{font-size:1.9rem;line-height:1.25;letter-spacing:.1em;white-space:pre;margin:8px 0}
-  #mute{position:fixed;top:12px;right:12px;z-index:10;margin:0;padding:8px 12px;font-size:1.2rem;box-shadow:none;
+  #mute{position:fixed;top:50px;right:12px;z-index:10;margin:0;padding:8px 12px;font-size:1.2rem;box-shadow:none;
     background:var(--glass);border:2px solid rgba(255,255,255,.25);backdrop-filter:blur(10px)}
+  /* obnoxious top banner */
+  #banner{position:absolute;top:0;left:0;right:0;height:40px;overflow:hidden;z-index:8;display:flex;align-items:center;
+    background:linear-gradient(90deg,#ff2bd6,#ffe600,#27f3ff,#b6ff3b,#ff2bd6);background-size:300% 100%;animation:hue 4s linear infinite;
+    border-bottom:3px solid #fff;box-shadow:0 0 24px rgba(255,230,0,.8)}
+  #banner .track{display:flex;white-space:nowrap;animation:marquee 16s linear infinite}
+  #banner .msg{padding:0 28px;font-weight:900;font-size:1.05rem;letter-spacing:.06em;color:#12002b;text-shadow:1px 1px 0 #fff}
+  #banner .msg:nth-child(odd){animation:blink 1s steps(2,start) infinite}
+  @keyframes marquee{to{transform:translateX(-50%)}}
+  @keyframes blink{50%{opacity:.4}}
+  /* minecraft-style splash text on the logo */
+  .logo{position:relative;display:inline-block}
+  #splash{position:absolute;right:-20%;bottom:70%;max-width:min(240px,70vw);text-align:center;line-height:1.05;font-weight:900;
+    color:#ffe600;text-shadow:2px 2px 0 #3d3a00,0 0 12px rgba(255,230,0,.6);cursor:pointer;user-select:none;z-index:3;
+    transform:rotate(14deg);animation:splash .6s ease-in-out infinite alternate}
+  @keyframes splash{from{transform:rotate(14deg) scale(1)}to{transform:rotate(14deg) scale(1.12)}}
   .stat{opacity:.85;font-size:.95rem}
+  #odds{white-space:pre-line}
   #rollsLive{font-variant-numeric:tabular-nums;font-weight:900;color:var(--lime);text-shadow:0 0 10px var(--lime)}
   .hidden{display:none!important}
   #confetti{position:fixed;inset:0;pointer-events:none;z-index:1}
@@ -89,10 +105,11 @@
 </style>
 </head>
 <body>
+<div id="banner" aria-hidden="true"><div class="track" id="track"></div></div>
 <canvas id="confetti"></canvas>
 <button id="mute" aria-label="Toggle sound" title="Toggle sound">🔊</button>
 <main id="app">
-  <h1>UUIDLE</h1>
+  <div class="logo"><h1>UUIDLE</h1><div id="splash" title="click for another"></div></div>
   <p class="sub"><span class="float">🎲</span> two random UUIDv4s enter. one outcome exits. <span class="float" style="animation-delay:.4s">⚡</span></p>
   <p class="sub" id="dayNumber"></p>
   <p class="sub hidden" id="rollsLive"></p>
@@ -115,6 +132,7 @@
     <div class="card">
       <div id="grid"></div>
       <div class="stat" id="score"></div>
+      <div class="stat" id="odds"></div>
       <div class="stat" id="best"></div>
       <div id="badges" class="hidden"></div>
       <button id="share">📋 COPY RESULT</button>
@@ -149,26 +167,26 @@
   const COOKIE = "uuid_duel_v1";
   const params = new URLSearchParams(location.search);
   const GAME_TZ = "America/New_York";
- 
+
   const today = () => {
     const now = new Date();
- 
+
     // Shift the game day boundary to 1 PM Eastern.
     const eastern = new Date(
       now.toLocaleString("en-US", { timeZone: GAME_TZ })
     );
- 
+
     if (eastern.getHours() < 13) {
       eastern.setDate(eastern.getDate() - 1);
     }
- 
+
     return [
       eastern.getFullYear(),
       String(eastern.getMonth() + 1).padStart(2, "0"),
       String(eastern.getDate()).padStart(2, "0")
     ].join("-");
   };
- 
+
   const getDayNumber = () => {
     const start = Date.UTC(2026, 9, 12); // October 12, 2026
     const now = new Date();
@@ -180,6 +198,133 @@
     return Math.floor((utcToday - start) / 86400000) + 1;
   };
   $("dayNumber").textContent = `✨ UUIDLE DAY ${getDayNumber()} ✨`;
+  /* ---------- top banner + minecraft-style splash text (random per load, click for another) ---------- */
+  const SPLASHES = [
+    "Now with sound!",
+    "Now with collectibles!",
+    "Now with badges!",
+    "Now with 100% more UUIDs!",
+    "Gotta collect 'em all!",
+    "Also try Wordle!",
+    "1 in 5.3 undecillion!",
+    "122 random bits!",
+    "Technically unique!",
+    "Always 4!",
+    "Hexadecimal, baby!",
+    "Mathematically unwinnable!",
+    "Please clap!",
+    "Roll responsibly!",
+    "Daily UUID, daily disappointment!",
+    "Not a blockchain!",
+    "Powered by crypto.randomUUID()!",
+    "Free-range organic UUIDs!",
+    "Deadbeef-approved!",
+    "Cafebabe certified!",
+    "Press F to match!",
+    "It's not a bug, it's entropy!",
+    "Collision-free since day one!",
+    "Ratio'd by probability!",
+    "Billions of rolls served!",
+
+    // The sequel nobody asked for
+    "Your uniqueness is showing!",
+    "Freshly minted randomness!",
+    "One UUID to rule them all!",
+    "Now featuring more hyphens!",
+    "It's UUID o'clock!",
+    "Certified random nonsense!",
+    "No two alike (probably)!",
+    "Statistically speaking, wow!",
+    "Your digits, your destiny!",
+    "Entropy is my middle name!",
+    "Have you tried turning it off and on?",
+    "Randomness goes brrrr!",
+    "UUIDs: because names are hard!",
+    "The future is hexadecimal!",
+    "In UUID we trust!",
+    "Absolutely no pattern detected!",
+    "99.999999999999999999% confidence!",
+    "Uniqueness sold separately!",
+    "A number with commitment issues!",
+    "Born to be random!",
+    "Your database called!",
+    "Making collisions feel lonely!",
+    "It's giving version 4!",
+    "The hyphens are load-bearing!",
+    "One does not simply guess a UUID!",
+
+    // Deeply unnecessary features
+    "Now with 5 whole sections!",
+    "Four groups, one dream!",
+    "Hexadecimal never looked so good!",
+    "Randomness you can believe in!",
+    "No seed, no problem!",
+    "Entropy enthusiast approved!",
+    "Big UUID energy!",
+    "Generating your next personality!",
+    "The numbers are made up!",
+    "Probability is a suggestion!",
+    "A UUID walks into a database...",
+    "We put the U in UUID!",
+    "Not even your mom can guess this!",
+    "Works on my machine!",
+    "Some assembly not required!",
+    "Less predictable than your ex!",
+    "Randomly generated, lovingly delivered!",
+    "A fresh batch of bits!",
+    "Your cryptographic comfort blanket!",
+    "The algorithm has spoken!",
+    "One click closer to greatness!",
+    "Unreasonably specific randomness!",
+    "Behold, the identifier!",
+    "The void stares back in hex!",
+    "UUIDs before dudes!",
+
+    // The final stretch
+    "No AI was harmed in this UUID!",
+    "Now accepting imaginary donations!",
+    "Your entropy mileage may vary!",
+    "This splash text is also random!",
+    "A wild UUID appeared!",
+    "Critical hit! It's a 4!",
+    "Achievement unlocked: Existing!",
+    "You rolled a natural UUID!",
+    "Insert UUID here!",
+    "Powered by bits and questionable decisions!",
+    "May the odds be ever in your favor!",
+    "The universe is mostly random anyway!",
+    "More unique than your browser history!",
+    "Congratulations, it's an identifier!",
+    "Your next database primary key awaits!",
+    "Zero calories, 122 bits!",
+    "We put the random in pseudorandom!",
+    "Definitely not just Math.random()!",
+    "The UUID must flow!",
+    "Thanks for rolling with us!",
+    "See you in another 5.3 undecillion!",
+    "Have a UUID day!",
+    "Stay random, friends!",
+    "Fin."
+];
+  (() => {
+    const msgs = ["🔊 NOW WITH SOUND! 🔊", "🏅 NOW WITH COLLECTIBLES! 🏅"], track = $("track");
+    for (let half = 0; half < 2; half++)                 // two identical halves, so the -50% scroll loops seamlessly
+      for (let i = 0; i < 8; i++){
+        const m = document.createElement("span"); m.className = "msg"; m.textContent = msgs[i % 2]; track.append(m);
+      }
+  })();
+  let lastSplash = -1;
+  function newSplash(){
+    let i; do { i = Math.floor(Math.random() * SPLASHES.length); } while (i === lastSplash);
+    lastSplash = i;
+    const el = $("splash"), text = SPLASHES[i];
+    el.textContent = text;
+    el.style.fontSize = Math.max(.8, 1.4 - text.length * .02).toFixed(2) + "rem";      // longer quotes shrink to fit
+    el.style.animation = "none"; void el.offsetWidth; el.style.animation = "";           // restart the pulse
+  }
+  $("splash").addEventListener("click", newSplash);
+  newSplash();
+
   /* ---------- storage: cookie first, localStorage as backup (cookies often fail on file://) ---------- */
   function saveState(s){
     const v = encodeURIComponent(JSON.stringify(s));
@@ -231,6 +376,29 @@
     }
   }
  
+  /* ---------- odds of getting exactly k matching characters ---------- */
+  // Position 13 (the version, always "4") always matches; position 17 (variant: 8, 9, a or b) matches 1 time in 4;
+  // the other 30 positions match 1 time in 16 each. Matches = 1 + Bernoulli(1/4) + Binomial(30, 1/16).
+  function oddsOfHits(k){
+    const choose = (n, r) => { let c = 1; for (let i = 1; i <= r; i++) c = c * (n - r + i) / i; return c; };
+    const bin = j => (j < 0 || j > 30) ? 0 : choose(30, j) * Math.pow(1/16, j) * Math.pow(15/16, 30 - j);
+    return .25 * bin(k - 2) + .75 * bin(k - 1);
+  }
+  function oddsOfAtLeast(k){                                // sum from the tiny end first to keep precision
+    let t = 0; for (let j = 32; j >= k; j--) t += oddsOfHits(j);
+    return Math.min(1, t);
+  }
+  const sup = n => String(n).replace(/\d/g, d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
+  function formatOdds(p){
+    if (!(p > 0)) return "impossible";                      // 0 matches cannot happen: the version character always matches
+    const oneIn = 1 / p;
+    if (p >= .5) return p > 1 - 1e-9 ? "100%" : (p * 100).toFixed(1) + "%";
+    if (p >= .01) return (p * 100).toFixed(p >= .1 ? 1 : 2) + "% (1 in " + oneIn.toFixed(1) + ")";
+    if (oneIn < 1e6) return "1 in " + Math.round(oneIn).toLocaleString("en-US");
+    const [m, e] = oneIn.toExponential(1).split("e");
+    return "1 in " + m + " × 10" + sup(Number(e));
+  }
+
   /* ---------- badges: deliberately meaningless, derived only from the two UUIDs (same UUIDs = same badges) ---------- */
   /* words/numbers that earn their own badge when found in either UUID (hex digits only: 0-9 and a-f) */
   const WORD_BADGES = {
@@ -268,7 +436,7 @@
     "acceded","defaced","effaced",
     "deadbeef","decafbad","feedface","cafebabe"
   ];
- 
+
   function badges(a, b, cmp){
     const x = a.replace(/-/g,""), y = b.replace(/-/g,"");
     const out = [], seen = new Set();
@@ -278,7 +446,7 @@
     const count = (str, c) => str.split(c).length - 1;
     const hexSum = str => [...str].reduce((n, c) => n + parseInt(c, 16), 0);
     const tally = [...x].reduce((m, c) => (m[c] = (m[c] || 0) + 1, m), {});
- 
+
     // earned by everyone
     add(a < b ? "🎩" : "🏴‍☠️", a < b ? "Alphabetical Gentleman" : "Reverse Alphabetical Outlaw", a < b ? "a before b" : "b before a");
     const variant = { "8": ["🎱", "Eight Ball Variant"], "9": ["☁️", "Cloud Nine Variant"], "a": ["🐺", "Alpha Variant"], "b": ["🐝", "Bee Variant"] }[a[19]];
@@ -286,7 +454,7 @@
     const fav = Object.keys(tally).sort((p, q) => tally[q] - tally[p] || (p < q ? -1 : 1))[0];
     const favEmoji = { "0":"🥔","1":"🥇","2":"🦆","3":"🔱","4":"🥝","5":"🖐️","6":"🎲","7":"🎰","8":"🕸️","9":"🌈","a":"🍎","b":"🫐","c":"🌊","d":"🐉","e":"🦅","f":"🔥" }[fav];
     add(favEmoji, `Emotionally Attached to "${fav}"`, `a has the most "${fav}"`);
- 
+
     // earned by circumstance
     if (cmp.match) add("🌌", "Violated Mathematics", "they matched. somehow.");
     if (cmp.hits >= 7) add("🚨", "Suspiciously Good", "7 or more matches");
@@ -332,25 +500,25 @@
       }
     });
   }
- 
+
   /* ---------- roll via worker (server generates the UUIDs and tracks the all-time record) ---------- */
   const API = "https://uuidleapi.stevemccroskey.com";
   async function rollRemote(){
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 6000);
- 
+
     try {
       const r = await fetch(API + "/roll", {
         method: "POST",
         signal: ctl.signal
       });
- 
+
       if (!r.ok) return null;
- 
+
       const d = await r.json();
- 
+
       if (typeof d.a !== "string" || typeof d.b !== "string") return null;
- 
+
       return {
         a: d.a,
         b: d.b,
@@ -366,7 +534,7 @@
       clearTimeout(t);
     }
   }
- 
+
   /* ---------- live "rolls today" counter: synced from the worker, then ticks up on its own every second ---------- */
   let liveRolls = null;
   const renderRolls = () => { $("rollsLive").textContent = "🎲 ROLLS TODAY: " + liveRolls.toLocaleString("en-US") + " 🎲"; };
@@ -384,9 +552,10 @@
     try {
       const r = await fetch(API + "/rolls");
       if (r.ok) syncRolls(Number((await r.json()).rolls));
-    } catch(e){}
+      else console.warn("GET /rolls returned " + r.status + ", so the counter stays hidden until a roll. Is the worker deployed with the /rolls endpoint?");
+    } catch(e){ console.warn("GET /rolls failed:", e); }
   })();
- 
+
   /* ---------- apology fetch ---------- */
   const FALLBACK = "my bad bro. 🙏";
   async function apologyText(){
@@ -499,7 +668,7 @@
     setMuteIcon();
     if (!muted) tone(660, .12, { vol: .1, slide: 1.5 });                                          // confirmation blip
   });
- 
+
   /* ---------- dramatic reveal: characters lock in one by one, grid squares follow (~5-6s) ---------- */
   const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -524,7 +693,7 @@
     const cmp = compare(a, b);
     const x = a.replace(/-/g,""), y = b.replace(/-/g,"");
     const t = REDUCED ? 0.1 : 1;                       // reduced motion: same order, 10% of the time, no transforms
- 
+
     const build = (el, str) => {
       el.innerHTML = ""; const spans = [];
       for (const ch of str){
@@ -536,7 +705,7 @@
       return spans;
     };
     const A = build($("u1"), a), B = build($("u2"), b);
- 
+
     const grid = $("grid"); grid.textContent = "";    // squares exist from the start but stay invisible, so layout does not jump
     const sq = cmp.marks.map((m, i) => {
       const s = document.createElement("span");
@@ -544,17 +713,17 @@
       grid.append(s); if (i % 8 === 7 && i < 31) grid.append("\n");
       return s;
     });
- 
+
     $("result").classList.remove("hidden");
     const v = $("verdict"); v.className = ""; v.textContent = "🥁";
-    $("score").textContent = ""; $("best").textContent = "";            // nothing that hints at the result until the reveal ends
+    $("score").textContent = ""; $("odds").textContent = ""; $("best").textContent = "";            // nothing that hints at the result until the reveal ends
     $("badges").classList.add("hidden"); $("apology").classList.add("hidden");
     $("share").style.visibility = "hidden";
     const drum = REDUCED ? null : v.animate(
       [{ transform: "rotate(-14deg) scale(1)" }, { transform: "rotate(14deg) scale(1.2)" }],
       { duration: 110, direction: "alternate", iterations: Infinity }
     );
- 
+
     const done = Array(32).fill(false);
     const tick = setInterval(() => {
       for (let i = 0; i < 32; i++) if (!done[i]){
@@ -562,7 +731,7 @@
       }
     }, 60);
     const delay = i => i < 28 ? 130 : [250, 320, 420, 650][i - 28];   // 3.6s steady, then a slowing drumroll for the last four
- 
+
     try {
       for (let i = 0; i < 32; i++){
         if (i === 28) sfxDrumroll(2300 * t);             // roll covers the last four locks plus the beat before the verdict
@@ -584,28 +753,33 @@
       if (drum) drum.cancel();
     }
   }
- 
+
   /* ---------- render ---------- */
   let shareText = "", shareBase = "", apologyPromise = Promise.resolve("");
- 
+
   async function show(state, animate, pre) {
     const { a, b, day } = state;
     const cmp = compare(a, b);
- 
+
     $("u1").textContent = a;
     $("u2").textContent = b;
- 
+
     paint($("u1"), a, b);
     paint($("u2"), b, a);
- 
+
     $("result").classList.remove("hidden");
- 
+
     const v = $("verdict");
     const ap = $("apology");
- 
+
     if (!$("grid").childElementCount) $("grid").textContent = gridText(cmp.marks);
     $("score").textContent = cmp.hits + "/32 characters matched";
- 
+    const mw = cmp.hits + (cmp.hits === 1 ? " match" : " matches");
+    $("odds").textContent = [
+      "🎰 Chance of exactly " + mw + ": " + formatOdds(oddsOfHits(cmp.hits)),
+      cmp.hits < 32 ? "🎯 Chance of at least " + mw + ": " + formatOdds(oddsOfAtLeast(cmp.hits)) : ""   // identical to "exactly" at 32
+    ].filter(Boolean).join("\n");
+
     $("best").textContent = [
       state.newBest
         ? "⭐⭐ NEW ALL-TIME GLOBAL BEST ⭐⭐"
@@ -614,7 +788,7 @@
           : state.best != null
             ? "All-time best: " + state.best + "/32"
             : "",
- 
+
       state.newDailyBest
         ? "🔥 NEW DAILY BEST 🔥"
         : state.today != null && cmp.hits === state.today
@@ -623,15 +797,15 @@
             ? "Today's best: " + state.today + "/32"
             : ""
     ].filter(Boolean).join("\n");
- 
+
     const bl = badges(a, b, cmp);
     renderBadges(bl, animate);
- 
+
     const dayNumber = Math.floor(
       (new Date(day + "T00:00:00") - new Date("2026-10-12T00:00:00")) /
       86400000
     ) + 1;
- 
+
     shareBase =
       `UUIDLE #${dayNumber} ${cmp.match ? "🏆" : "💀"}\n` +
         [
@@ -640,51 +814,51 @@
             : state.best != null && cmp.hits === state.best
               ? "⭐ TIES ALL-TIME BEST"
               : "",
- 
+
           state.newDailyBest
             ? "🔥 NEW DAILY BEST"
             : state.today != null && cmp.hits === state.today
               ? "⭐ TIES DAILY BEST"
               : "",
- 
+
           cmp.match ? "⭐⭐⭐ EXACT MATCH" : ""
         ].filter(Boolean).join("\n") +
         "\n" +
         `${gridText(cmp.marks)}\n${bl.map(k => k.e).join("")}\n${cmp.hits}/32 matched`;
- 
+
     shareText = shareBase;
- 
+
     if (cmp.match) {
       v.className = "win";
       v.textContent = "🎉 IT'S A MATCH!!! 🎉";
       ap.classList.add("hidden");
- 
+
       if (animate) celebrate();
- 
+
     } else if (state.newBest) {
       v.className = "win";
       v.textContent = "⭐⭐ GLOBAL BEST ⭐⭐";
       ap.classList.add("hidden");
- 
+
       shareText = shareBase + "\nhttps://uuidle.stevemccroskey.com";
- 
+
       if (animate) celebrate();
- 
+
     } else {
       v.className = "lose";
       v.textContent = "💔 NO MATCH 💔";
- 
+
       ap.classList.add("hidden");
- 
+
       let msg = pre || state.apology;
- 
+
       if (!msg) {
         try {
           apologyPromise = apologyText();
           const got = await apologyPromise;
- 
+
           msg = got || FALLBACK;
- 
+
           if (got) {
             state.apology = got;
             saveState(state);
@@ -694,14 +868,14 @@
           msg = FALLBACK;
         }
       }
- 
+
       ap.textContent = msg;
       ap.classList.remove("hidden");
- 
+
       shareText = shareBase + " - " + msg + "\nhttps://uuidle.stevemccroskey.com";
     }
   }
- 
+
  
   /* ---------- roll ---------- */
   function lock(){ $("go").disabled = true; $("go").textContent = "⏳ COME BACK TOMORROW"; $("lockmsg").textContent = "One roll per day. Resets at 2:00 AWST."; }
